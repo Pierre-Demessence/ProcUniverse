@@ -194,6 +194,9 @@ and performance checks) to Pierre.
   no `npm run dev` + screenshot loops).
 - The agent **must** still run the full static pipeline before handing off:
   `npm run build` (tsc + vite), `npm test` and `npm run lint`.
+- Exception (approved by Pierre): to tune a visual look, the agent may
+  screenshot the planet lab (`/lab.html`) in a headless browser on Pierre's
+  running dev server. Never the app itself.
 
 ## Peer reviews
 

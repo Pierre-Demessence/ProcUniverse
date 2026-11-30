@@ -89,7 +89,9 @@ Rejected: a combined "lock and frame" button (surprising).
 Surfaces, clouds and atmosphere glow have no settings toggle: they are cheap,
 baked once per planet. Their looks are `src/config/render.ts` knobs that Pierre
 tunes in the planet lab, because a look is judged by eye and an agent's
-code-then-browser loop was too slow.
+code-then-browser loop was too slow. The agent still screenshots the lab (never
+the app) to bring a new look close to its reference before handing it over: a
+star look written blind came out far from it.
 
 Rejected: per-effect settings switches.
 
