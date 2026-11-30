@@ -108,7 +108,7 @@ export function starSurfaceParams(temperature: number): StarSurfaceParams {
   const t = clamp((temperature - TEMP_COOL) / (TEMP_HOT - TEMP_COOL), 0, 1);
   return {
     granulationContrast: 1 - 0.4 * t,
-    granulationScale: 2.5 + 3.5 * t,
+    granulationScale: 3 + 1.8 * t,
     limbDarkening: 0.5 + 0.25 * t,
     spotIntensity: 0.6 - 0.3 * t,
   };
@@ -129,9 +129,9 @@ const PLASMA_ANCHORS: readonly { rgb: Rgb; t: number }[] = [
   { rgb: [1, 0.66, 0.18], t: 5800 },
   { rgb: [1, 0.8, 0.38], t: 6500 },
   { rgb: [1, 0.93, 0.72], t: 7500 },
-  { rgb: [0.72, 0.84, 1], t: 8500 },
-  { rgb: [0.42, 0.6, 1], t: 10000 },
-  { rgb: [0.25, 0.42, 1], t: 20000 },
+  { rgb: [0.78, 0.88, 1], t: 8500 },
+  { rgb: [0.6, 0.74, 1], t: 10000 },
+  { rgb: [0.45, 0.6, 1], t: 20000 },
 ];
 
 /** The plasma "mid" colour for `temperature` (clamped to the anchor range). */
@@ -159,7 +159,7 @@ export function starPalette(temperature: number, look: Pick<StarLook, 'brightWhi
   const base = plasmaColor(temperature);
   const grey = 0.299 * base[0] + 0.587 * base[1] + 0.114 * base[2];
   const mid = mapRgb(base, c => clamp(grey + (c - grey) * look.colourDepth, 0, 1));
-  const bright = mapRgb(mid, c => lerp(c ** 0.35, 1, look.brightWhite));
+  const bright = mapRgb(mid, c => lerp(c ** 0.6, 1, look.brightWhite));
   const dark = mapRgb(mid, c => c * c * look.darkLevel);
   return { bright, dark, mid };
 }

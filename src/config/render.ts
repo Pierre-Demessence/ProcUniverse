@@ -140,10 +140,11 @@ export const LIGHT_STAR_BASE = 3;
 // renders the floored dot as a glowing glare point, as a real star stays visible.
 //
 // A star's look follows the false-colour ultraviolet space-telescope images
-// (docs/decisions.md D9): bold plasma cells and dark patches in a colour ramp
-// taken from its temperature, an orange haze round the disc and a few wispy
+// (docs/decisions.md D9): grainy plasma with darker patches in a colour ramp
+// taken from its temperature, a haze round the disc and a few wispy
 // prominence loops. Tuned by eye in the planet lab (Star folder).
-// - contrast: plasma contrast gain (0 = flat); swirl: domain-warp strength;
+// - contrast: plasma contrast gain (0 = flat); swirl: domain-warp strength
+//   (keep it small: a strong warp melts the grain into blobs);
 //   boilSpeed: how fast the surface churns.
 // - colourDepth: saturation of the temperature colour; darkLevel: how dark the
 //   dark patches are; brightWhite: white mixed into the brightest cells.
@@ -155,23 +156,23 @@ export const LIGHT_STAR_BASE = 3;
 // - detailMinPx / detailFullPx: on-screen star radii (px) between which the
 //   surface detail and corona fade in; below it the star is a flat glare dot.
 export const STAR_LOOK: StarLook = {
-  bloomLift: 2.5,
+  bloomLift: 0.4,
   boilSpeed: 1,
-  brightWhite: 0.3,
-  colourDepth: 1,
+  brightWhite: 0.08,
+  colourDepth: 1.15,
   contrast: 1,
   coronaExtent: 3,
-  darkLevel: 0.3,
+  darkLevel: 0.55,
   detailFullPx: 40,
   detailMinPx: 6,
-  hazeFalloff: 4.5,
-  hazeIntensity: 0.9,
-  prominenceCount: 5,
-  prominenceHeight: 0.45,
-  prominenceIntensity: 1.6,
+  hazeFalloff: 7,
+  hazeIntensity: 0.8,
+  prominenceCount: 3,
+  prominenceHeight: 0.4,
+  prominenceIntensity: 0.9,
   prominenceSpeed: 1,
-  prominenceThickness: 0.02,
-  swirl: 0.6,
+  prominenceThickness: 0.011,
+  swirl: 0.05,
 };
 export const STAR_MIN_SCREEN_PX = 2.5;
 export const BLOOM_STRENGTH = 0.9;

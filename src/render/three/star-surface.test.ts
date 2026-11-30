@@ -13,7 +13,7 @@ describe('clamp', () => {
 describe('starSurfaceParams', () => {
   it('gives cool stars big high-contrast granules and prominent spots', () => {
     const cool = starSurfaceParams(3000);
-    expect(cool.granulationScale).toBeCloseTo(2.5);
+    expect(cool.granulationScale).toBeCloseTo(3);
     expect(cool.granulationContrast).toBeCloseTo(1);
     expect(cool.spotIntensity).toBeCloseTo(0.6);
     expect(cool.limbDarkening).toBeCloseTo(0.5);
@@ -21,7 +21,7 @@ describe('starSurfaceParams', () => {
 
   it('gives hot stars fine low-contrast mottling and weaker patches', () => {
     const hot = starSurfaceParams(10000);
-    expect(hot.granulationScale).toBeCloseTo(6);
+    expect(hot.granulationScale).toBeCloseTo(4.8);
     expect(hot.granulationContrast).toBeCloseTo(0.6);
     expect(hot.spotIntensity).toBeCloseTo(0.3);
     expect(hot.limbDarkening).toBeCloseTo(0.75);

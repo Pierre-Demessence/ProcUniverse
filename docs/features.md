@@ -41,7 +41,7 @@ Shipped features. Planned work is in [backlog.md](backlog.md).
 
 | Feature | Description |
 | ------- | ----------- |
-| Star shading | Boiling plasma in the false-colour style of ultraviolet Sun photos (bright cells beside dark patches, colour from the star's temperature), limb darkening, gentle flicker, a haze round the disc and a few drifting prominence loops on the limb; the brightest cells bloom, and a distant star stays a flat glare dot. The star is the scene's point light. |
+| Star shading | Grainy, slowly boiling plasma in the false-colour style of ultraviolet Sun photos (fine granulation with darker speckled patches, colour from the star's temperature), a bright rim, gentle flicker, a haze round the disc and a few wispy prominences drifting on the limb; the hottest grains bloom, and a distant star stays a flat glare dot. The star is the scene's point light. |
 | Background starfield | A galaxy-aware sky dome whose density and colour follow the local galaxy: a patchy Milky-Way band (star clouds, dark dust lanes, a warm bulge toward the core) that the stars follow, open clusters, mostly faint stars with a few bright, larger ones (the brightest glow via bloom) and per-star colours mixed around white. |
 | Planet rings | Translucent, star-lit rings with a planet-shadow band, colour by temperature, and per-planet gaps, ringlets, and opacity. |
 | Oblateness | Fast-rotating planets bulge at the equator. |
