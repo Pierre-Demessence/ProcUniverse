@@ -1,6 +1,6 @@
 # Decisions
 
-Next ID: D9
+Next ID: D10
 
 ## D1 The universe is at real physical scale
 
@@ -92,3 +92,18 @@ tunes in the planet lab, because a look is judged by eye and an agent's
 code-then-browser loop was too slow.
 
 Rejected: per-effect settings switches.
+
+## D9 Real data, cinematic visuals
+
+Generated data is physically real: positions, sizes, masses, temperatures,
+orbits, densities and their distributions follow astrophysics
+([physics.md](physics.md)). Rendering may trade strict realism for beauty
+and for what people expect a thing to look like, as long as the look still
+comes from the real data (a hotter star still renders bluer, a bigger one
+bigger). Example: a star shows the bold orange plasma and edge loops of the
+false-colour ultraviolet space-telescope photos, not the nearly featureless
+white disc the eye would see; its colour still follows its temperature.
+
+Rejected: photometric realism everywhere (a real Sun is a white ball, which
+disappoints), and bending data to look better (a fake scale or a made-up
+star colour), which D1 already rules out.

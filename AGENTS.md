@@ -70,6 +70,9 @@ Before handing off: `npm run build`, `npm test`, and `npm run lint` must pass.
 
 - TypeScript with ES modules and `verbatimModuleSyntax` — use `import type`
   for type-only imports.
+- Data is physically real; visuals may favour beauty and what people expect
+  over strict realism, as long as they still follow the data
+  ([D9](docs/decisions.md)).
 - Planet surface looks are tuned by Pierre in the planet lab (`src/lab/`); the
   agent turns the copied lab JSON into `src/config/render.ts` defaults. The app
   never imports `src/lab/`, and the lab stays out of the production build.
