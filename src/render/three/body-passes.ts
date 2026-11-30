@@ -29,7 +29,7 @@ import { Scene3DRenderer } from '@pierre/ecs/modules/render-scene3d';
 import { Position3DDef } from '@pierre/ecs/modules/transform-3d';
 import { Color, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 
-import { ATMOSPHERE_LOOKS, CLOUD_LOOKS, STAR_MIN_SCREEN_PX, STAR_SPIN_RATE } from '../../config/render';
+import { ATMOSPHERE_LOOKS, CLOUD_LOOKS, STAR_LOOK, STAR_MIN_SCREEN_PX, STAR_SPIN_RATE } from '../../config/render';
 import { BodyVisualDef } from '../../generation/body-visual';
 import { BlackHoleDef } from '../../generation/galaxies';
 import { MoonPhysicalDef } from '../../generation/moons';
@@ -39,6 +39,7 @@ import { OrbitElementsDef, tiltNormal } from '../../sim/orbits';
 import { oblatePolarScale } from '../body-scale';
 import { ringOuterRadius, ringVariety } from './planet-rings';
 import { atmosphereKind, cloudKind, planetVarietySeed } from './planet-surface';
+import { starDetail, starVariety } from './star-surface';
 
 const DEFAULT_FILL = '#ffffff';
 const DEG2RAD = Math.PI / 180;
@@ -444,9 +445,12 @@ export class BodyPasses {
     // where `pxFactor` is 0 (avoids an infinite radius).
     const distToCam = frame.cameraPosition.distanceTo(mesh.position);
     const minRadius = frame.pxFactor > 0 ? (STAR_MIN_SCREEN_PX * distToCam) / frame.pxFactor : 0;
-    mesh.scale.setScalar(Math.max(pose.radius, minRadius) * frame.starScale);
+    const radius = Math.max(pose.radius, minRadius) * frame.starScale;
+    mesh.scale.setScalar(radius);
     mesh.rotation.set(0, frame.simSeconds * STAR_SPIN_RATE, 0);
-    handle.setStar(pose.fill, star.temperature);
+    handle.setStar(star.temperature, starVariety(star.mass, star.age));
+    // A star too small on screen to resolve stays a flat glare dot (no shimmering plasma, no corona).
+    handle.setDetail(frame.pxFactor > 0 && distToCam > 0 ? starDetail((radius * frame.pxFactor) / distToCam, STAR_LOOK.detailMinPx, STAR_LOOK.detailFullPx) : 0);
     handle.setTime(frame.wallClock);
     stamp(mesh, id, 'star');
     const dx = pose.x - frame.focusX;

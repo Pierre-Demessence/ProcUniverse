@@ -7,6 +7,7 @@
  */
 
 import type { AtmosphereKind, AtmosphereLook, CloudKind, CloudLook, MoonTuning, RockyTuning } from '../render/three/planet-surface';
+import type { StarLook } from '../render/three/star-surface';
 
 // ── Camera & zoom (pixels per AU) ─────────────────────────────────────
 // `ZOOM_STEP` is the multiplier per wheel notch; the min/max bound the range
@@ -129,15 +130,49 @@ export const ROCKY_SURFACE: Readonly<RockyTuning> = {
 export const STAR_SPIN_RATE = 5e-8;
 export const LIGHT_AMBIENT = 0.15;
 export const LIGHT_STAR_BASE = 3;
-// Star corona via a post-process bloom pass on the system tier. Stars are
-// boosted to HDR (their surface colour × `STAR_EMISSIVE_STRENGTH`) so their core
-// exceeds `BLOOM_THRESHOLD` while lit planets (rarely brighter than the
-// threshold) mostly do not — selective bloom without MRT plumbing.
+// Star corona via a post-process bloom pass on the system tier. The brightest
+// plasma cells of a star are lifted above `BLOOM_THRESHOLD` (see `STAR_LOOK`'s
+// `bloomLift`) while lit planets (rarely brighter than the threshold) mostly are
+// not: selective bloom without MRT plumbing, and without tone mapping.
 // `BLOOM_STRENGTH` scales the added glow; `BLOOM_RADIUS` its spread.
 // `STAR_MIN_SCREEN_PX` floors a star's on-screen radius so its true disc, which
 // shrinks below a pixel from a distant planet, never fully vanishes — bloom then
 // renders the floored dot as a glowing glare point, as a real star stays visible.
-export const STAR_EMISSIVE_STRENGTH = 4;
+//
+// A star's look follows the false-colour ultraviolet space-telescope images
+// (docs/decisions.md D9): bold plasma cells and dark patches in a colour ramp
+// taken from its temperature, an orange haze round the disc and a few wispy
+// prominence loops. Tuned by eye in the planet lab (Star folder).
+// - contrast: plasma contrast gain (0 = flat); swirl: domain-warp strength;
+//   boilSpeed: how fast the surface churns.
+// - colourDepth: saturation of the temperature colour; darkLevel: how dark the
+//   dark patches are; brightWhite: white mixed into the brightest cells.
+// - bloomLift: how far the brightest cells exceed the bloom threshold.
+// - hazeIntensity / hazeFalloff: the glow round the disc; coronaExtent: its
+//   reach, in star radii.
+// - prominence*: loop count (at most 8), tallest height (radii), thickness
+//   (radii), brightness and life-cycle speed.
+// - detailMinPx / detailFullPx: on-screen star radii (px) between which the
+//   surface detail and corona fade in; below it the star is a flat glare dot.
+export const STAR_LOOK: StarLook = {
+  bloomLift: 2.5,
+  boilSpeed: 1,
+  brightWhite: 0.3,
+  colourDepth: 1,
+  contrast: 1,
+  coronaExtent: 3,
+  darkLevel: 0.3,
+  detailFullPx: 40,
+  detailMinPx: 6,
+  hazeFalloff: 4.5,
+  hazeIntensity: 0.9,
+  prominenceCount: 5,
+  prominenceHeight: 0.45,
+  prominenceIntensity: 1.6,
+  prominenceSpeed: 1,
+  prominenceThickness: 0.02,
+  swirl: 0.6,
+};
 export const STAR_MIN_SCREEN_PX = 2.5;
 export const BLOOM_STRENGTH = 0.9;
 export const BLOOM_RADIUS = 0.6;

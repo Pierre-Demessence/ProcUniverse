@@ -31,7 +31,7 @@ import { pass } from 'three/tsl';
 import { AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, ColorManagement, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, Plane, PlaneGeometry, PointLight, Raycaster, RenderPipeline, RingGeometry, Scene, SphereGeometry, Vector2, Vector3, WebGPURenderer } from 'three/webgpu';
 
 import { planeBasis } from '../../camera/plane-basis';
-import { BLOOM_RADIUS, BLOOM_STRENGTH, BLOOM_THRESHOLD, CAMERA_FOV_DEG, LIGHT_AMBIENT, LIGHT_STAR_BASE, MOON_SURFACE_MAP_WIDTH, PICK_PX, RENDER_ANTIALIAS, RENDER_SCALE, SPHERE_HEIGHT_SEGMENTS, SPHERE_WIDTH_SEGMENTS, STAR_EMISSIVE_STRENGTH } from '../../config/render';
+import { BLOOM_RADIUS, BLOOM_STRENGTH, BLOOM_THRESHOLD, CAMERA_FOV_DEG, LIGHT_AMBIENT, LIGHT_STAR_BASE, MOON_SURFACE_MAP_WIDTH, PICK_PX, RENDER_ANTIALIAS, RENDER_SCALE, SPHERE_HEIGHT_SEGMENTS, SPHERE_WIDTH_SEGMENTS, STAR_LOOK } from '../../config/render';
 import { galaxyAt } from '../../generation/galaxies';
 import { StarPhysicalDef } from '../../generation/stars';
 import { cameraDistance, layerWeights, sectorsAround, starFieldReach, SYSTEM_LAYER_REACH_AU } from '../../lod/tier';
@@ -241,8 +241,11 @@ export class ThreeRenderer implements Renderer<ThreeRenderContext> {
         return { handle, mesh: new Mesh(this.planetRingGeometry, handle.material) };
       }),
       star: new RecyclePool(() => {
-        const handle = createStarMaterial(STAR_EMISSIVE_STRENGTH);
-        return { handle, mesh: new Mesh(this.sphereGeometry, handle.material) };
+        const handle = createStarMaterial(STAR_LOOK);
+        const mesh = new Mesh(this.sphereGeometry, handle.material);
+        // The corona sprite rides on the sphere, so it scales with it and hides with it.
+        mesh.add(handle.corona);
+        return { handle, mesh };
       }),
     }, this.group);
     this.glowTexture = makeGlowTexture();

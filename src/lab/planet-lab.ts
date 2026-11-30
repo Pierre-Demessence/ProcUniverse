@@ -8,16 +8,18 @@
 import type { PlanetPhysical } from '../generation/planets';
 import type { AlbedoSource } from '../render/three/planet-material';
 import type { AtmosphereKind, AtmosphereLook, CloudKind, CloudLook, MoonTuning, RockyTuning } from '../render/three/planet-surface';
+import type { StarLook } from '../render/three/star-surface';
 import type { PlanetSurface } from '../render/three/surface-bake';
 import type { LabPlanet } from './lab-planets';
 import type { ProbeParams } from './probe-surface';
 
 import GUI from 'lil-gui';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { mix, uniform, uv, vec3 } from 'three/tsl';
-import { AmbientLight, ColorManagement, Group, Mesh, MeshBasicNodeMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, PointLight, Scene, SphereGeometry, WebGPURenderer } from 'three/webgpu';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { mix, pass, uniform, uv, vec3 } from 'three/tsl';
+import { AmbientLight, ColorManagement, Group, Mesh, MeshBasicNodeMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, PointLight, RenderPipeline, Scene, SphereGeometry, WebGPURenderer } from 'three/webgpu';
 
-import { ATMOSPHERE_LOOKS, CAMERA_FOV_DEG, CLOUD_LOOKS, LIGHT_AMBIENT, LIGHT_STAR_BASE, MOON_SURFACE, MOON_SURFACE_MAP_WIDTH, RENDER_ANTIALIAS, ROCKY_SURFACE, SPHERE_HEIGHT_SEGMENTS, SPHERE_WIDTH_SEGMENTS } from '../config/render';
+import { ATMOSPHERE_LOOKS, BLOOM_RADIUS, BLOOM_STRENGTH, BLOOM_THRESHOLD, CAMERA_FOV_DEG, CLOUD_LOOKS, LIGHT_AMBIENT, LIGHT_STAR_BASE, MOON_SURFACE, MOON_SURFACE_MAP_WIDTH, RENDER_ANTIALIAS, ROCKY_SURFACE, SPHERE_HEIGHT_SEGMENTS, SPHERE_WIDTH_SEGMENTS, STAR_LOOK } from '../config/render';
 import { moonPhysicalFromMass } from '../generation/moons';
 import { oblateness } from '../generation/planets';
 import { parseSave, SAVE_KEY } from '../persistence/save';
@@ -26,6 +28,8 @@ import { createAtmosphereMaterial } from '../render/three/atmosphere-material';
 import { createCloudMaterial } from '../render/three/cloud-material';
 import { createPlanetMaterial } from '../render/three/planet-material';
 import { ATMOSPHERE_KINDS, atmosphereKind, CLOUD_KINDS, cloudKind, isIcyMoon, isRockyType, moonSurface, planetVarietySeed, rockyRegime } from '../render/three/planet-surface';
+import { createStarMaterial } from '../render/three/star-material';
+import { STAR_PROMINENCE_MAX } from '../render/three/star-surface';
 import { sphereDirFromUv } from '../render/three/surface-bake';
 import { scanPlanets } from './lab-planets';
 import { distanceForDiameter } from './lab-view';
@@ -49,8 +53,8 @@ type CloudMode = 'auto' | 'off' | CloudKind;
 interface LabState {
   atmosphere: Record<AtmosphereKind, AtmosphereLook>;
   atmosphereMode: AtmosphereMode;
-  /** Which body the lab shows: the planet, or a moon of it (sharing its temperature). */
-  body: 'moon' | 'planet';
+  /** Which body the lab shows: the planet, a moon of it (sharing its temperature), or a star. */
+  body: 'moon' | 'planet' | 'star';
   cloudMode: CloudMode;
   clouds: Record<CloudKind, CloudLook>;
   fill: string;
@@ -62,6 +66,8 @@ interface LabState {
   rocky: RockyTuning;
   seed: number;
   source: AlbedoSource;
+  /** The previewed star: its temperature (the colour follows), a per-star variety, and the look knobs. */
+  star: { look: StarLook; temperatureK: number; variety: number };
   /** `planet` = what the game draws for this planet; `probe` = the test pattern. */
   surface: 'flat' | 'planet' | 'probe';
   view: {
@@ -128,6 +134,7 @@ function defaultState(): LabState {
     rocky: JSON.parse(JSON.stringify(ROCKY_SURFACE)) as RockyTuning,
     seed,
     source: 'baked',
+    star: { look: { ...STAR_LOOK }, temperatureK: 5800, variety: 0.3 },
     surface: 'planet',
     view: { lightAzimuth: 60, lightColor: '#ffffff', lightElevation: 15, mapShows: 'albedo', pixelZoom: 1, showMap: true, size: 'free', spin: 0.1 },
   };
@@ -199,7 +206,7 @@ async function start(root: HTMLElement): Promise<void> {
   const geometry = new SphereGeometry(1, SPHERE_WIDTH_SEGMENTS, SPHERE_HEIGHT_SEGMENTS);
   // Moons use their smaller in-game map so the preview matches the game.
   const handles = { moon: createPlanetMaterial(MOON_SURFACE_MAP_WIDTH), planet: createPlanetMaterial() };
-  const active = () => handles[state.body];
+  const active = () => handles[state.body === 'moon' ? 'moon' : 'planet'];
   const mesh = new Mesh(geometry, active().material);
   tilt.add(mesh);
   // Child of the planet mesh, so it inherits the oblate scale and spin exactly.
@@ -211,6 +218,15 @@ async function start(root: HTMLElement): Promise<void> {
   const cloudMesh = new Mesh(geometry, clouds.material);
   cloudMesh.renderOrder = 1;
   mesh.add(cloudMesh);
+
+  // A star previewed in place of the planet: the same material and corona
+  // sprite the app uses, seen through the app's bloom.
+  const star = createStarMaterial(state.star.look);
+  const starMesh = new Mesh(geometry, star.material);
+  starMesh.add(star.corona);
+  starMesh.visible = false;
+  scene.add(starMesh);
+  let starPipeline: RenderPipeline | null = null;
 
   const probe = createProbeSurface();
 
@@ -310,6 +326,15 @@ async function start(root: HTMLElement): Promise<void> {
     }
   };
 
+  const applyStar = (): void => {
+    const isStar = state.body === 'star';
+    mesh.visible = !isStar;
+    starMesh.visible = isStar;
+    star.setLook(state.star.look);
+    star.setStar(state.star.temperatureK, state.star.variety);
+    star.setDetail(1);
+  };
+
   const applyPlanet = (): void => {
     active().setFill(state.fill);
     const p = state.planet;
@@ -318,6 +343,7 @@ async function start(root: HTMLElement): Promise<void> {
     applySurface();
     applyClouds();
     applyAtmosphere();
+    applyStar();
   };
 
   const applyLight = (): void => {
@@ -391,7 +417,14 @@ async function start(root: HTMLElement): Promise<void> {
   editFolder.addColor(state, 'fill').name('flat fill').onChange(applyPlanet);
 
   const moonFolder = gui.addFolder('Moon (orbits the planet above)');
-  moonFolder.add(state, 'body', ['planet', 'moon']).name('show').onChange(applyPlanet);
+  const showBody = (folder: GUI): void => {
+    folder.add(state, 'body', ['planet', 'moon', 'star']).name('show').listen().onChange(() => {
+      applyPlanet();
+      if (state.body === 'star' && camera.position.length() < 9 && state.view.size === 'free')
+        camera.position.setLength(9);
+    });
+  };
+  showBody(moonFolder);
   moonFolder.add(state, 'moonMass', 0.0001, 0.05, 0.0001).name('mass (M⊕)').onChange(applyPlanet);
   const moonStatusFolder = moonFolder.addFolder('This moon gets');
   moonStatusFolder.add(moonStatus, 'radius').name('radius (R⊕)').disable().listen();
@@ -407,6 +440,29 @@ async function start(root: HTMLElement): Promise<void> {
   moonLookFolder.add(state.moon, 'continentScale', 0.3, 8, 0.05).name('terrain size (freq)').onChange(applySurface);
   moonLookFolder.add(state.moon, 'craterDensity', 0, 1, 0.01).name('crater density').onChange(applySurface);
   moonLookFolder.add(state.moon, 'craterDepth', 0, 1, 0.01).name('crater depth').onChange(applySurface);
+
+  const starFolder = gui.addFolder('Star (look at it with show = star)');
+  showBody(starFolder);
+  const sl = state.star.look;
+  starFolder.add(state.star, 'temperatureK', 2500, 30000, 50).name('temperature (K)').onChange(applyStar);
+  starFolder.add(state.star, 'variety', 0, 1, 0.01).name('variety (prominence layout)').onChange(applyStar);
+  const starSurfaceFolder = starFolder.addFolder('Surface');
+  starSurfaceFolder.add(sl, 'contrast', 0, 2, 0.01).onChange(applyStar);
+  starSurfaceFolder.add(sl, 'swirl', 0, 2, 0.01).onChange(applyStar);
+  starSurfaceFolder.add(sl, 'boilSpeed', 0, 5, 0.01).name('boil speed').onChange(applyStar);
+  starSurfaceFolder.add(sl, 'colourDepth', 0.2, 2.5, 0.01).name('colour depth').onChange(applyStar);
+  starSurfaceFolder.add(sl, 'darkLevel', 0, 1, 0.01).name('dark patches').onChange(applyStar);
+  starSurfaceFolder.add(sl, 'brightWhite', 0, 1, 0.01).name('white in bright cells').onChange(applyStar);
+  starSurfaceFolder.add(sl, 'bloomLift', 0, 8, 0.05).name('bloom lift').onChange(applyStar);
+  const starCoronaFolder = starFolder.addFolder('Corona & prominences');
+  starCoronaFolder.add(sl, 'hazeIntensity', 0, 3, 0.01).name('haze').onChange(applyStar);
+  starCoronaFolder.add(sl, 'hazeFalloff', 0.5, 15, 0.1).name('haze falloff').onChange(applyStar);
+  starCoronaFolder.add(sl, 'coronaExtent', 1.2, 6, 0.05).name('corona reach (radii)').onChange(applyStar);
+  starCoronaFolder.add(sl, 'prominenceCount', 0, STAR_PROMINENCE_MAX, 1).name('prominences').onChange(applyStar);
+  starCoronaFolder.add(sl, 'prominenceHeight', 0.05, 1.5, 0.01).name('height (radii)').onChange(applyStar);
+  starCoronaFolder.add(sl, 'prominenceThickness', 0.003, 0.1, 0.001).name('thickness (radii)').onChange(applyStar);
+  starCoronaFolder.add(sl, 'prominenceIntensity', 0, 5, 0.01).name('brightness').onChange(applyStar);
+  starCoronaFolder.add(sl, 'prominenceSpeed', 0, 10, 0.05).name('speed').onChange(applyStar);
 
   const surfaceFolder = gui.addFolder('Surface');
   surfaceFolder.add(state, 'surface', ['planet', 'probe', 'flat']).onChange(applySurface);
@@ -562,8 +618,19 @@ async function start(root: HTMLElement): Promise<void> {
 
     renderer.setViewport(0, 0, root.clientWidth, root.clientHeight);
     renderer.clear();
-    renderer.render(scene, camera);
-    if (state.view.showMap && mapped) {
+    if (state.body === 'star') {
+      // The app's bloom is what lifts a star's bright cells into a glow.
+      if (!starPipeline) {
+        const scenePass = pass(scene, camera);
+        starPipeline = new RenderPipeline(renderer);
+        starPipeline.outputNode = scenePass.add(bloom(scenePass, BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD));
+      }
+      starPipeline.render();
+    }
+    else {
+      renderer.render(scene, camera);
+    }
+    if (state.view.showMap && mapped && state.body !== 'star') {
       renderer.setViewport(MAP_MARGIN_PX, MAP_MARGIN_PX, MAP_WIDTH_PX, MAP_WIDTH_PX / 2);
       renderer.render(mapScene, mapCamera);
     }
